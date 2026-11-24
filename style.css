@@ -1,0 +1,406 @@
+/* ==========================================================================
+   Interactive Questionnaire — styles
+   --------------------------------------------------------------------------
+   1. Theme variables   (edit these to re-skin the whole site)
+   2. Base & layout
+   3. Background (gradient + floating shapes)
+   4. Card & screens
+   5. Buttons & options
+   6. Progress
+   7. Screen transitions (selected via <html data-transition="...">)
+   8. Responsive & reduced-motion
+   ========================================================================== */
+
+/* 1. Theme variables ------------------------------------------------------ */
+:root {
+  /* Background gradient (4 pastel stops) */
+  --bg-1: #ffd9e8;
+  --bg-2: #dce6ff;
+  --bg-3: #d3f5e8;
+  --bg-4: #fff0c7;
+
+  /* Brand colours */
+  --primary: #6a5ae0;
+  --primary-2: #9b5de5;
+  --accent: #ff8fb8;
+
+  /* Text */
+  --text: #2b2750;
+  --text-muted: #5f5c8a;
+
+  /* Surfaces */
+  --card-bg: rgba(255, 255, 255, 0.78);
+  --option-bg: #ffffff;
+  --option-border: #e3e0fa;
+
+  /* Shape & depth */
+  --radius-card: 28px;
+  --radius-btn: 16px;
+  --shadow-card: 0 20px 50px rgba(106, 90, 224, 0.18), 0 4px 12px rgba(43, 39, 80, 0.06);
+  --shadow-btn: 0 6px 16px rgba(106, 90, 224, 0.18);
+
+  /* Motion */
+  --transition-duration: 350ms;  /* screen-to-screen transition */
+  --ease: cubic-bezier(0.22, 0.8, 0.26, 1);
+
+  /* Typography (system fonts only, so the site works offline) */
+  --font: ui-rounded, "SF Pro Rounded", "Nunito", "Quicksand", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+/* 2. Base & layout -------------------------------------------------------- */
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  font-family: var(--font);
+  color: var(--text);
+  line-height: 1.5;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.stage {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: clamp(16px, 4vw, 40px);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.noscript { text-align: center; padding: 2rem; }
+
+/* 3. Background ----------------------------------------------------------- */
+.bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: linear-gradient(120deg, var(--bg-1), var(--bg-2), var(--bg-3), var(--bg-4));
+  background-size: 300% 300%;
+  animation: bg-shift 28s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+@keyframes bg-shift {
+  from { background-position: 0% 50%; }
+  to   { background-position: 100% 50%; }
+}
+
+.shape {
+  position: absolute;
+  opacity: 0.55;
+  animation: float var(--dur, 14s) ease-in-out var(--delay, 0s) infinite alternate;
+  will-change: transform;
+}
+
+.shape-circle   { width: clamp(80px, 14vw, 170px); aspect-ratio: 1; top: 8%;  left: 7%;  border-radius: 50%; background: var(--accent); --dur: 16s; }
+.shape-ring     { width: clamp(70px, 11vw, 130px); aspect-ratio: 1; top: 14%; right: 9%; border-radius: 50%; border: 14px solid #9ec5ff; --dur: 13s; --delay: -4s; }
+.shape-ring-2   { top: auto; right: auto; bottom: 30%; left: 3%; width: clamp(40px, 6vw, 70px); border-width: 8px; border-color: #ffd36e; --dur: 11s; --delay: -2s; }
+.shape-square   { width: clamp(60px, 9vw, 110px); aspect-ratio: 1; bottom: 12%; left: 14%; border-radius: 22%; background: #a6e8cf; --dur: 15s; --delay: -6s; --rot: 40deg; }
+.shape-triangle { width: clamp(60px, 9vw, 110px); aspect-ratio: 1; bottom: 16%; right: 12%; background: #c3a8ff; clip-path: polygon(50% 5%, 95% 90%, 5% 90%); --dur: 17s; --delay: -3s; --rot: -30deg; }
+.shape-blob     { width: clamp(110px, 18vw, 230px); aspect-ratio: 1; top: 52%; right: -3%; background: #ffe08a; border-radius: 62% 38% 55% 45% / 45% 58% 42% 55%; --dur: 20s; --delay: -8s; }
+.shape-pill     { width: clamp(80px, 12vw, 150px); height: clamp(26px, 4vw, 44px); top: 38%; left: -2%; border-radius: 999px; background: #ffb4c9; --dur: 12s; --delay: -5s; --rot: 25deg; }
+.shape-dot      { width: clamp(24px, 3.5vw, 40px); aspect-ratio: 1; top: 6%; left: 48%; border-radius: 50%; background: #7ee0c0; --dur: 9s; --delay: -1s; }
+
+@keyframes float {
+  from { transform: translate3d(0, 0, 0) rotate(0deg); }
+  to   { transform: translate3d(14px, -26px, 0) rotate(var(--rot, 18deg)); }
+}
+
+/* 4. Card & screens ------------------------------------------------------- */
+.card {
+  position: relative;
+  width: 100%;
+  max-width: 580px;
+  padding: clamp(24px, 5vw, 44px);
+  background: var(--card-bg);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  perspective: 1200px; /* used by the "flip" transition */
+}
+
+.screen { text-align: center; }
+.screen:focus, .screen-title:focus { outline: none; }
+
+.screen-title {
+  margin: 0 0 0.6rem;
+  font-size: clamp(1.7rem, 5vw, 2.4rem);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  background: linear-gradient(90deg, var(--primary), var(--primary-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.question-title {
+  margin: 0 0 1.6rem;
+  font-size: clamp(1.35rem, 4.2vw, 1.85rem);
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.screen-text {
+  margin: 0 auto 2rem;
+  max-width: 42ch;
+  color: var(--text-muted);
+  font-size: clamp(1rem, 2.6vw, 1.1rem);
+}
+
+.screen-title:focus-visible, .question-title:focus-visible { outline: none; }
+
+/* Loading spinner */
+.loading { padding: 2rem 0; display: grid; place-items: center; }
+.spinner {
+  width: 46px; height: 46px;
+  border-radius: 50%;
+  border: 5px solid rgba(106, 90, 224, 0.18);
+  border-top-color: var(--primary);
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Decorative badge shown on welcome/completion screens */
+.badge {
+  width: 72px; height: 72px;
+  margin: 0 auto 1.2rem;
+  border-radius: 24px;
+  background: linear-gradient(135deg, var(--primary), var(--accent));
+  box-shadow: var(--shadow-btn);
+  animation: badge-bob 3.4s ease-in-out infinite alternate;
+}
+@keyframes badge-bob {
+  from { transform: translateY(0) rotate(-6deg); }
+  to   { transform: translateY(-8px) rotate(6deg); }
+}
+
+/* 5. Buttons & options ---------------------------------------------------- */
+.btn {
+  appearance: none;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  border: 0;
+  touch-action: manipulation;
+  transition: transform 0.18s var(--ease), box-shadow 0.18s var(--ease),
+              background-color 0.18s, border-color 0.18s, opacity 0.18s;
+}
+
+.btn:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.btn-primary {
+  min-height: 54px;
+  padding: 0.85rem 2.2rem;
+  font-size: 1.1rem;
+  color: #fff;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--primary), var(--primary-2));
+  box-shadow: var(--shadow-btn);
+}
+.btn-primary:hover  { transform: translateY(-2px) scale(1.03); box-shadow: 0 10px 22px rgba(106, 90, 224, 0.3); }
+.btn-primary:active { transform: scale(0.97); }
+
+.btn-back {
+  min-height: 44px;
+  padding: 0.4rem 0.9rem;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  background: transparent;
+  border-radius: 999px;
+}
+.btn-back:hover { color: var(--primary); background: rgba(106, 90, 224, 0.08); }
+.btn-back:focus-visible { outline-offset: 1px; }
+
+/* Answer options */
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 14px;
+}
+
+/* The slot reserves the option's place in the layout, so a runaway button
+   can leave without the other options shifting around. */
+.option-slot {
+  position: relative;
+  animation: pop-in 0.45s var(--ease) calc(var(--i, 0) * 70ms + 120ms) backwards;
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
+.option {
+  width: 100%;
+  min-height: 56px;
+  padding: 0.85rem 1.1rem;
+  font-size: 1.05rem;
+  color: var(--text);
+  background: var(--option-bg);
+  border: 2px solid var(--option-border);
+  border-radius: var(--radius-btn);
+  box-shadow: 0 3px 10px rgba(43, 39, 80, 0.06);
+  overflow-wrap: anywhere;
+}
+.option:hover:not(:disabled)  { transform: translateY(-3px); border-color: var(--primary-2); box-shadow: var(--shadow-btn); }
+.option:active:not(:disabled) { transform: scale(0.97); }
+
+.option.is-selected {
+  color: #fff;
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--primary), var(--primary-2));
+  box-shadow: var(--shadow-btn);
+}
+.option.is-selected::after { content: " \2713"; }
+
+.option:disabled,
+.option[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: #f1f0f8;
+  box-shadow: none;
+}
+
+/* While an answer is being submitted, the other options fade slightly */
+.options.is-locked .option:not(.is-selected) { opacity: 0.55; pointer-events: none; }
+.options.is-locked .option { cursor: default; }
+
+/* Runaway: the JS sets an inline `transform` on the slot; this makes it glide.
+   The springy easing gives the button a playful "hop". Keep the duration
+   below RUNAWAY.cooldown in script.js. */
+.option-slot.is-runaway {
+  transition: transform 0.5s cubic-bezier(0.34, 1.4, 0.5, 1);
+}
+.option-slot.is-displaced { z-index: 20; }
+.option-slot.is-displaced .option {
+  box-shadow: 0 14px 30px rgba(106, 90, 224, 0.28);
+}
+/* Once "tamed" (fallback), the slot returns home and the button behaves normally */
+
+/* changeText: small pulse whenever the label changes */
+.option.text-changed { animation: text-pulse 0.4s var(--ease); }
+@keyframes text-pulse {
+  40% { transform: scale(1.06) rotate(-1.5deg); }
+}
+
+/* Footer row of a question screen (back button + counter) */
+.question-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 44px;
+  margin-bottom: 0.8rem;
+}
+.question-counter {
+  margin-left: auto;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+/* 6. Progress ------------------------------------------------------------- */
+.progress {
+  height: 12px;
+  margin-bottom: 1.6rem;
+  background: rgba(106, 90, 224, 0.14);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  width: var(--progress, 0%);
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--primary), var(--primary-2), var(--accent));
+  background-size: 200% 100%;
+  transition: width 0.6s var(--ease);
+  animation: progress-shine 4s linear infinite;
+}
+@keyframes progress-shine { to { background-position: -200% 0; } }
+
+/* 7. Screen transitions --------------------------------------------------- */
+/* JS adds .leaving / .entering plus .forward / .back to a .screen element.
+   The active style is picked with <html data-transition="slide|fade|zoom|flip|none">. */
+.screen.leaving,
+.screen.entering {
+  animation-duration: var(--transition-duration);
+  animation-timing-function: var(--ease);
+  animation-fill-mode: both;
+}
+.screen.leaving { pointer-events: none; }
+
+/* slide */
+[data-transition="slide"] .screen.entering.forward { animation-name: slide-in-right; }
+[data-transition="slide"] .screen.entering.back    { animation-name: slide-in-left; }
+[data-transition="slide"] .screen.leaving.forward  { animation-name: slide-out-left; }
+[data-transition="slide"] .screen.leaving.back     { animation-name: slide-out-right; }
+@keyframes slide-in-right  { from { opacity: 0; transform: translateX(48px); } }
+@keyframes slide-in-left   { from { opacity: 0; transform: translateX(-48px); } }
+@keyframes slide-out-left  { to   { opacity: 0; transform: translateX(-48px); } }
+@keyframes slide-out-right { to   { opacity: 0; transform: translateX(48px); } }
+
+/* fade */
+[data-transition="fade"] .screen.entering { animation-name: fade-in; }
+[data-transition="fade"] .screen.leaving  { animation-name: fade-out; }
+@keyframes fade-in  { from { opacity: 0; } }
+@keyframes fade-out { to   { opacity: 0; } }
+
+/* zoom */
+[data-transition="zoom"] .screen.entering { animation-name: zoom-in; }
+[data-transition="zoom"] .screen.leaving  { animation-name: zoom-out; }
+@keyframes zoom-in  { from { opacity: 0; transform: scale(0.9); } }
+@keyframes zoom-out { to   { opacity: 0; transform: scale(1.08); } }
+
+/* flip */
+[data-transition="flip"] .screen.entering.forward { animation-name: flip-in-fwd; }
+[data-transition="flip"] .screen.entering.back    { animation-name: flip-in-back; }
+[data-transition="flip"] .screen.leaving.forward  { animation-name: flip-out-fwd; }
+[data-transition="flip"] .screen.leaving.back     { animation-name: flip-out-back; }
+@keyframes flip-in-fwd   { from { opacity: 0; transform: rotateY(-70deg); } }
+@keyframes flip-in-back  { from { opacity: 0; transform: rotateY(70deg); } }
+@keyframes flip-out-fwd  { to   { opacity: 0; transform: rotateY(70deg); } }
+@keyframes flip-out-back { to   { opacity: 0; transform: rotateY(-70deg); } }
+
+/* none: no animation rules at all, screens simply swap */
+
+/* 8. Responsive & reduced motion ------------------------------------------ */
+@media (max-width: 480px) {
+  .options { grid-template-columns: 1fr; gap: 12px; }
+  .btn-primary { width: 100%; }
+  .shape { opacity: 0.4; }
+}
+
+@media (min-width: 900px) {
+  .card { max-width: 640px; }
+}
+
+/* Respect the user's OS setting: remove all decorative motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .shape { animation: none; }
+}

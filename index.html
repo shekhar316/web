@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en" data-transition="slide">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Replaced with "websiteTitle" from questions.json once it has loaded -->
+  <title>Loading…</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Decorative floating shapes (purely visual, hidden from assistive tech) -->
+  <div class="bg" aria-hidden="true">
+    <span class="shape shape-circle"></span>
+    <span class="shape shape-ring"></span>
+    <span class="shape shape-square"></span>
+    <span class="shape shape-triangle"></span>
+    <span class="shape shape-blob"></span>
+    <span class="shape shape-pill"></span>
+    <span class="shape shape-dot"></span>
+    <span class="shape shape-ring shape-ring-2"></span>
+  </div>
+
+  <main class="stage">
+    <!-- Every screen (welcome / question / completion / error) is rendered into this card by script.js -->
+    <div id="app" class="card">
+      <div class="screen loading" role="status">
+        <div class="spinner" aria-hidden="true"></div>
+        <span class="sr-only">Loading…</span>
+      </div>
+    </div>
+  </main>
+
+  <noscript>
+    <p class="noscript">This questionnaire requires JavaScript.</p>
+  </noscript>
+
+  <script src="script.js" defer></script>
+</body>
+</html>

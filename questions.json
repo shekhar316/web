@@ -1,0 +1,76 @@
+{
+  "websiteTitle": "Hello",
+  "welcomeTitle": "❤️ Hey Meri Pyari Si Anjali! ❤️",
+  "welcomeDescription": "I have a very important question to ask you...",
+  "startButtonText": "Get Started",
+  "progressIndicator": true,
+  "transition": "slide",
+  "questions": [
+    {
+      "id": 1,
+      "question": "Are you angry with me?",
+      "type": "single-choice",
+      "options": [
+        {
+          "id": "A",
+          "text": "No! I'm not",
+          "behavior": "normal"
+        },
+        {
+          "id": "B",
+          "text": "Yes! I'm.",
+          "behavior": "runaway"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "question": "Choose One",
+      "type": "single-choice",
+      "options": [
+        {
+          "id": "A",
+          "text": "Mystery Box",
+          "behavior": "normal"
+        },
+        {
+          "id": "B",
+          "text": "Mystery Desert",
+          "behavior": "normal"
+        },
+        {
+          "id": "C",
+          "text": "Mystery Meal",
+          "behavior": "normal"
+        },
+        {
+          "id": "D",
+          "text": "Mystery Hi Mystery",
+          "behavior": "normal"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "question": "Can I get a virtual hug?",
+      "type": "single-choice",
+      "options": [
+        {
+          "id": "A",
+          "text": "Of course.",
+          "behavior": "normal"
+        },
+        {
+          "id": "B",
+          "text": "Nope!",
+          "behavior": "runaway"
+        }
+      ]
+    }
+  ],
+  "completion": {
+    "title": "One Last Thing... ❤️!",
+    "description": "I love you so much.",
+    "buttonText": "Restart"
+  }
+}
