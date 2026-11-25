@@ -48,6 +48,7 @@ Everything lives in `questions.json`.
 | `welcomeDescription` | string | Text under the heading |
 | `startButtonText` | string | Start button label |
 | `progressIndicator` | boolean | Show or hide the progress bar |
+| `fallingHearts` | boolean | Optional. Hearts dropping in the background (default `false`) |
 | `transition` | string | `slide` (default), `fade`, `zoom`, `flip` or `none` |
 | `transitionDuration` | number | Optional. Transition length in ms (0–1500, default 260) |
 | `backButtonText` | string | Optional. Back button label (default `Back`) |
@@ -94,7 +95,7 @@ Set `"behavior"` on any option.
 | Behavior | What it does |
 |---|---|
 | `normal` | Standard clickable button. |
-| `runaway` | Hops to a random free spot in the viewport when the mouse gets close or when it is pressed, tapped or activated by keyboard. It never lands on the other options, the title or the progress bar. |
+| `runaway` | Hops to a random free spot in the viewport when the mouse gets close or when it is pressed, tapped or activated by keyboard. It never lands on the other options, the title or the progress bar. By default it can **never** be selected. |
 | `disabled` | Shown greyed out, can't be selected or focused. |
 | `changeText` | The label cycles through `text` and `alternateTexts`. Mouse: changes on hover. Keyboard: changes on focus. Touch: the first tap changes the text, the next tap selects. |
 
@@ -109,7 +110,23 @@ Set `"behavior"` on any option.
 }
 ```
 
-- `maxEscapes` (runaway): how many times the button may run away before it gives up (default `6`). After that it returns to its place and works as a normal button, so the questionnaire can always be completed. The same fallback applies when the viewport is too small to find a free spot.
+- `maxEscapes` (runaway, optional): how many times the button may run away before it gives up. After that it returns to its place and works as a normal button. If omitted, the button never gives up, so keep at least one other selectable option in the question.
+
+```json
+{
+  "id": "B",
+  "text": "No",
+  "behavior": "runaway",
+  "alert": {
+    "afterClicks": 5,
+    "title": "Not that easily!",
+    "text": "I will not give up, try again.",
+    "buttonText": "Okay"
+  }
+}
+```
+
+- `alert` (runaway, optional): shows a [SweetAlert2](https://sweetalert2.github.io/) popup on every `afterClicks`-th click or tap on the button (default 5). SweetAlert2 is loaded from a CDN in `index.html`. If it can't load, a native `alert()` is used instead.
 
 ```json
 {

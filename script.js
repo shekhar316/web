@@ -40,6 +40,7 @@
     backButtonText: 'Back',
     questionCounterText: 'Question {current} of {total}',
     progressIndicator: true,
+    fallingHearts: false, // decorative hearts dropping in the background (opt-in via JSON)
     transition: 'slide',
     transitionDuration: 260, // ms, applied to both the "leave" and "enter" halves
     completion: {
@@ -131,6 +132,7 @@
       backButtonText: text(src.backButtonText, DEFAULTS.backButtonText),
       questionCounterText: text(src.questionCounterText, DEFAULTS.questionCounterText),
       progressIndicator: typeof src.progressIndicator === 'boolean' ? src.progressIndicator : DEFAULTS.progressIndicator,
+      fallingHearts: typeof src.fallingHearts === 'boolean' ? src.fallingHearts : DEFAULTS.fallingHearts,
       transition: TRANSITIONS.includes(src.transition) ? src.transition : DEFAULTS.transition,
       transitionDuration: Number.isFinite(duration) ? Math.min(Math.max(duration, 0), 1500) : DEFAULTS.transitionDuration,
       questions,
@@ -199,11 +201,24 @@
       console.warn(`[questionnaire] Option "${id}" in question "${questionId}": "changeText" needs a non-empty "alternateTexts" array.`);
     }
 
+    // Optional popup for runaway buttons: { afterClicks, title, text, buttonText }
+    let alertCfg = null;
+    if (isObject(o.alert) && (text(o.alert.title) || text(o.alert.text))) {
+      const afterClicks = Math.floor(Number(o.alert.afterClicks));
+      alertCfg = {
+        afterClicks: Number.isFinite(afterClicks) && afterClicks >= 1 ? afterClicks : 5,
+        title: text(o.alert.title, ''),
+        text: text(o.alert.text, ''),
+        buttonText: text(o.alert.buttonText, 'OK'),
+      };
+    }
+
     const maxEscapes = Number(o.maxEscapes);
     return {
       id,
       text: o.text,
       behavior,
+      alert: alertCfg,
       alternateTexts,
       maxEscapes: Number.isFinite(maxEscapes) && maxEscapes >= 1 ? Math.floor(maxEscapes) : undefined,
     };
@@ -281,7 +296,7 @@
 
   // Runaway tuning (all distances in px)
   const RUNAWAY = {
-    defaultMaxEscapes: 6,   // after this many escapes the button settles down (fallback)
+    defaultMaxEscapes: Infinity, // by default the button NEVER gives up (set "maxEscapes" on an option to opt in)
     triggerDistance: 70,    // mouse closer than this triggers an escape
     cooldown: 520,          // min. time between escapes (>= CSS transition so measurements are stable)
     clickGrace: 600,        // clicks right after an escape belong to the same gesture; ignore them
@@ -312,8 +327,11 @@
    *
    * Movement is done by translating the option's slot (CSS transition animates it),
    * so layout never changes and the sibling options stay where they are.
-   * Fallback: after `maxEscapes` escapes (or if no free position exists) the button
-   * returns to its place and becomes a normal button.
+   * It can never be selected, unless the option sets "maxEscapes" in the JSON; then it
+   * returns home and becomes a normal button after that many escapes.
+   *
+   * Optional "alert" in the JSON ({ afterClicks, title, text, buttonText }) shows a popup
+   * on every Nth click/tap attempt on the button.
    */
   function createRunawayBehavior({ button, slot, option, screen, addCleanup }) {
     const maxEscapes = option.maxEscapes ?? RUNAWAY.defaultMaxEscapes;
@@ -322,6 +340,7 @@
     let escapes = 0;
     let lastEscape = 0;
     let tamed = false;
+    let attempts = 0; // click / tap / keyboard attempts on this button
 
     slot.classList.add('is-runaway');
 
@@ -381,8 +400,9 @@
       escapes += 1;
 
       const target = pickPosition(pointer);
-      // Fallback 2: nowhere to go (tiny viewport) -> let the user have it.
-      if (!target) { tame(); return true; }
+      // No free spot right now (tiny viewport): stay put and try again on the next attempt.
+      // The button is still not selectable, so it never "comes back" as clickable.
+      if (!target) return true;
 
       // Offset = desired viewport position - position the button would have at home.
       const home = slot.getBoundingClientRect();
@@ -408,35 +428,72 @@
       if (dx || dy) setOffset(tx + dx, ty + dy);
     }
 
+    /** Count one click/tap attempt and show the configured popup on every Nth one. */
+    function registerAttempt() {
+      attempts += 1;
+      const alertCfg = option.alert;
+      if (alertCfg && attempts % alertCfg.afterClicks === 0) showAlert(alertCfg);
+    }
+
     // Mouse approaching (touch has no hover, so only mouse pointers are tracked).
     const onPointerMove = (e) => {
       if (e.pointerType !== 'mouse' || tamed) return;
       const dist = distanceToRect(e.clientX, e.clientY, button.getBoundingClientRect());
       if (dist < RUNAWAY.triggerDistance) flee({ x: e.clientX, y: e.clientY });
     };
-    // Pressing/tapping it (mouse, touch, pen).
-    const onPointerDown = (e) => flee({ x: e.clientX, y: e.clientY });
-    const onResize = () => { if (!tamed) { setOffset(0, 0); } };
+    // Pressing/tapping on or right next to it (mouse, touch, pen) counts as a click attempt and
+    // makes it run. Listening on the document (not the button) matters for mouse users: the
+    // button usually dodges before the press lands exactly on it.
+    const onPointerDown = (e) => {
+      if (tamed || document.body.classList.contains('swal2-shown')) return; // ignore presses on the popup
+      const dist = distanceToRect(e.clientX, e.clientY, button.getBoundingClientRect());
+      if (dist > RUNAWAY.triggerDistance) return;
+      registerAttempt();
+      flee({ x: e.clientX, y: e.clientY });
+    };
+    // Resizing / mobile address-bar changes must NOT send the button home: just keep it on screen.
+    const onViewportChange = () => clampToViewport();
 
     document.addEventListener('pointermove', onPointerMove, { passive: true });
-    button.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('resize', onResize);
-    window.addEventListener('scroll', clampToViewport, { passive: true });
+    document.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('resize', onViewportChange);
+    window.addEventListener('scroll', onViewportChange, { passive: true });
     addCleanup(() => {
       document.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('resize', onResize);
-      window.removeEventListener('scroll', clampToViewport);
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('resize', onViewportChange);
+      window.removeEventListener('scroll', onViewportChange);
     });
 
     return {
-      beforeSelect() {
+      beforeSelect(event) {
+        // Mouse/touch clicks (detail >= 1) were already counted on pointerdown.
+        // Keyboard activation (Enter/Space has detail 0) is counted here.
+        if (event && event.detail === 0) registerAttempt();
+        if (tamed) return true; // only possible when the JSON sets "maxEscapes"
         // A click right after an escape is the tail of the same gesture.
-        if (performance.now() - lastEscape < RUNAWAY.clickGrace) return false;
-        if (tamed) return true;
-        flee(null); // keyboard activation (Enter/Space) also makes it run
-        return false;
+        if (performance.now() - lastEscape >= RUNAWAY.clickGrace) flee(null);
+        return false; // never selectable while running away
       },
     };
+  }
+
+  /**
+   * Show a popup using SweetAlert2 (loaded from a CDN in index.html).
+   * Falls back to the browser's native alert() if the library could not be loaded (offline).
+   */
+  function showAlert({ title, text, buttonText }) {
+    if (window.Swal) {
+      window.Swal.fire({
+        title,
+        text,
+        confirmButtonText: buttonText,
+        confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#6a5ae0',
+        returnFocus: true,
+      });
+    } else {
+      window.alert([title, text].filter(Boolean).join('\n'));
+    }
   }
 
   /**
@@ -696,6 +753,26 @@
      9. Bootstrap
      ====================================================================== */
 
+  /** Fill the background with slowly dropping hearts (purely decorative, see style.css). */
+  function setupFallingHearts(enabled) {
+    const layer = document.getElementById('hearts');
+    if (!layer) return;
+    layer.replaceChildren();
+    if (!enabled || prefersReducedMotion()) return;
+
+    const count = window.innerWidth < 600 ? 14 : 24;
+    for (let i = 0; i < count; i += 1) {
+      const heart = el('span', { class: 'heart', text: '\u2665' });
+      heart.style.setProperty('--x', `${Math.random() * 100}%`);
+      heart.style.setProperty('--size', `${14 + Math.random() * 26}px`);
+      heart.style.setProperty('--dur', `${9 + Math.random() * 9}s`);
+      heart.style.setProperty('--delay', `${-Math.random() * 18}s`); // negative: already mid-fall on load
+      heart.style.setProperty('--sway', `${20 + Math.random() * 50}px`);
+      heart.dataset.hue = String(Math.floor(Math.random() * 4)); // picks one of 4 pinks in CSS
+      layer.append(heart);
+    }
+  }
+
   function showLoading() {
     app.replaceChildren(el('div', { class: 'screen loading', role: 'status' }, [
       el('div', { class: 'spinner', 'aria-hidden': 'true' }),
@@ -720,6 +797,7 @@
     document.title = config.websiteTitle;
     document.documentElement.dataset.transition = config.transition;
     document.documentElement.style.setProperty('--transition-duration', `${config.transitionDuration}ms`);
+    setupFallingHearts(config.fallingHearts);
 
     state.answers = {};
     state.index = 0;

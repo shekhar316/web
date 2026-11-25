@@ -4,6 +4,7 @@
   "welcomeDescription": "I have a very important question to ask you...",
   "startButtonText": "Get Started",
   "progressIndicator": true,
+  "fallingHearts": true,
   "transition": "slide",
   "questions": [
     {
@@ -19,7 +20,13 @@
         {
           "id": "B",
           "text": "Yes! I'm.",
-          "behavior": "runaway"
+          "behavior": "runaway",
+          "alert": {
+            "afterClicks": 5,
+            "title": "Not that easily!",
+            "text": "I will not give up, try again.",
+            "buttonText": "Okay"
+          }
         }
       ]
     },
@@ -63,7 +70,13 @@
         {
           "id": "B",
           "text": "Nope!",
-          "behavior": "runaway"
+          "behavior": "runaway",
+          "alert": {
+            "afterClicks": 5,
+            "title": "Not that easily!",
+            "text": "I will not give up, try again.",
+            "buttonText": "Okay"
+          }
         }
       ]
     }

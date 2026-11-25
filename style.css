@@ -118,6 +118,33 @@ body {
 .shape-pill     { width: clamp(80px, 12vw, 150px); height: clamp(26px, 4vw, 44px); top: 38%; left: -2%; border-radius: 999px; background: #ffb4c9; --dur: 12s; --delay: -5s; --rot: 25deg; }
 .shape-dot      { width: clamp(24px, 3.5vw, 40px); aspect-ratio: 1; top: 6%; left: 48%; border-radius: 50%; background: #7ee0c0; --dur: 9s; --delay: -1s; }
 
+/* Falling hearts: <span class="heart"> elements are created by script.js (setupFallingHearts).
+   Each one gets its own --x, --size, --dur, --delay, --sway and data-hue. */
+.hearts { position: absolute; inset: 0; }
+
+.heart {
+  position: absolute;
+  top: -8%;
+  left: var(--x);
+  font-size: var(--size);
+  line-height: 1;
+  color: #ff6f9c;
+  opacity: 0;
+  animation: heart-drop var(--dur) linear var(--delay) infinite;
+  will-change: transform, opacity;
+}
+.heart[data-hue="1"] { color: #ff9ebb; }
+.heart[data-hue="2"] { color: #ff4d86; }
+.heart[data-hue="3"] { color: #ffb3c7; }
+
+@keyframes heart-drop {
+  0%   { transform: translate3d(0, 0, 0) rotate(-12deg); opacity: 0; }
+  8%   { opacity: 0.75; }
+  50%  { transform: translate3d(var(--sway), 55vh, 0) rotate(12deg); }
+  92%  { opacity: 0.75; }
+  100% { transform: translate3d(calc(var(--sway) * -1), 112vh, 0) rotate(-12deg); opacity: 0; }
+}
+
 @keyframes float {
   from { transform: translate3d(0, 0, 0) rotate(0deg); }
   to   { transform: translate3d(14px, -26px, 0) rotate(var(--rot, 18deg)); }
