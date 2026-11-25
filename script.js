@@ -483,17 +483,25 @@
    * Falls back to the browser's native alert() if the library could not be loaded (offline).
    */
   function showAlert({ title, text, buttonText }) {
-    if (window.Swal) {
-      window.Swal.fire({
-        title,
-        text,
-        confirmButtonText: buttonText,
-        confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#6a5ae0',
-        returnFocus: true,
-      });
-    } else {
-      window.alert([title, text].filter(Boolean).join('\n'));
-    }
+    // The popup is triggered by a press on the page. The click/tap that follows that press would
+    // otherwise land on the freshly opened popup's backdrop (or OK button) and close it at once.
+    // So: wait until the gesture is over, and only allow closing through the OK button / Esc.
+    window.setTimeout(() => {
+      if (window.Swal) {
+        if (window.Swal.isVisible()) return; // never stack popups
+        window.Swal.fire({
+          title,
+          text,
+          confirmButtonText: buttonText,
+          confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#6a5ae0',
+          allowOutsideClick: false, // stays until the user clicks the button
+          allowEscapeKey: true,
+          returnFocus: false,       // don't re-focus the runaway button afterwards
+        });
+      } else {
+        window.alert([title, text].filter(Boolean).join('\n'));
+      }
+    }, 350);
   }
 
   /**
