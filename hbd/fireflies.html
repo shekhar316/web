@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fireflies</title>
+</head>
+<body>
+<script src="common.js"></script>
+<script>
+// Fireflies wander, then slowly drift together and settle into the letters, blinking as they rest.
+CB.run({
+  duration: 19,
+  init(S) {
+    const { rand, W, H } = S;
+    S.ff = S.textPoints(300, 36).map(p => ({
+      x: rand(0, W), y: rand(0, H), vx: 0, vy: 0, ang: rand(0, 6.2832), tx: p[0], ty: p[1],
+      ph: rand(0, 6.28), rate: rand(1.5, 3.5), sp: rand(30, 70), size: rand(0.8, 1.25),
+      hue: Math.random() < 0.6 ? rand(45, 70) : Math.random() < 0.5 ? rand(170, 195) : rand(280, 310),
+    }));
+  },
+  frame(S, dt) {
+    const { ctx, T, W, H, clamp, ease, rand } = S;
+    const g = ease(clamp((T - 5) / 3.2)) * (1 - ease(clamp((T - 15.2) / 1.6)));
+    const damp = Math.exp(-(1.2 + g * 5) * dt), fade = clamp(T / 1.5);
+    ctx.globalCompositeOperation = 'lighter';
+    for (const f of S.ff) {
+      f.ang += rand(-1, 1) * 4 * dt;
+      const w = (1 - g * 0.92) * f.sp * 3 * dt;
+      f.vx += Math.cos(f.ang) * w; f.vy += Math.sin(f.ang) * w;
+      const k = g * 7 * dt;
+      f.vx += (f.tx - f.x) * k; f.vy += (f.ty - f.y) * k;
+      f.vx *= damp; f.vy *= damp;
+      f.x += f.vx * dt; f.y += f.vy * dt;
+      if (f.x < -40) f.x = W + 40; else if (f.x > W + 40) f.x = -40;
+      if (f.y < -40) f.y = H + 40; else if (f.y > H + 40) f.y = -40;
+      let b = 0.5 + 0.5 * Math.sin(T * f.rate + f.ph);
+      b = b + (0.85 - b) * g * 0.6;
+      const a = (0.25 + 0.75 * b * b) * fade;
+      S.glow(f.x, f.y, f.size * (16 + 22 * b), a * 0.8, f.hue, 90, 62);
+      ctx.globalAlpha = a; ctx.fillStyle = '#fffbe0';
+      ctx.fillRect(f.x - 1, f.y - 1, 2, 2);
+    }
+    S.drawText(0.35 * ease(clamp((T - 10.5) / 2.5)) * (1 - ease(clamp((T - 15.2) / 1.2))));
+  }
+});
+</script>
+</body>
+</html>

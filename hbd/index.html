@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cosmic Reveals</title>
+<style>
+  :root { --text: #e9e6ff; --muted: rgba(205,198,245,.62); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #000; color: var(--text);
+    font-family: -apple-system, "Segoe UI", system-ui, sans-serif; }
+  #sky { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; }
+  main { position: relative; z-index: 1; max-width: 1180px; margin: 0 auto; padding: 70px 24px 60px; }
+  header { text-align: center; margin-bottom: 54px; }
+  h1 { margin: 0; font-size: clamp(34px, 6vw, 64px); font-weight: 800; letter-spacing: .02em;
+    background: linear-gradient(90deg, #7fd3ee, #b7a2f0, #ee8cc6, #7fd3ee); background-size: 300% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent; animation: shift 9s linear infinite; }
+  header p { margin: 14px auto 0; max-width: 560px; color: var(--muted); line-height: 1.6; }
+  @keyframes shift { to { background-position: 300% 0; } }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 22px; }
+  .card { position: relative; display: block; text-decoration: none; color: inherit; overflow: hidden;
+    border-radius: 16px; background: rgba(14, 10, 34, .55); border: 1px solid rgba(180,165,255,.16);
+    backdrop-filter: blur(6px); transition: transform .35s, border-color .35s, box-shadow .35s;
+    opacity: 0; transform: translateY(18px); animation: rise .8s forwards; }
+  @keyframes rise { to { opacity: 1; transform: none; } }
+  .card:hover { transform: translateY(-6px); border-color: hsla(var(--h), 85%, 70%, .7);
+    box-shadow: 0 10px 40px hsla(var(--h), 85%, 60%, .28); }
+  .thumb { position: relative; height: 150px; overflow: hidden; background: #05030f; }
+  .thumb::before { content: ""; position: absolute; inset: -30%;
+    background: radial-gradient(circle at 50% 50%, hsla(var(--h), 90%, 62%, .5), transparent 55%),
+                radial-gradient(circle at 20% 80%, hsla(calc(var(--h) + 60), 90%, 60%, .3), transparent 45%);
+    animation: drift 7s ease-in-out infinite alternate; }
+  .thumb::after { content: ""; position: absolute; inset: 0;
+    background-image: radial-gradient(1.5px 1.5px at 20% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 20%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 40% 75%, #cfd8ff, transparent), radial-gradient(1px 1px at 85% 65%, #fff, transparent),
+      radial-gradient(1px 1px at 10% 85%, #fff, transparent), radial-gradient(1.5px 1.5px at 60% 50%, #ffd6f4, transparent);
+    animation: twinkle 3s ease-in-out infinite alternate; }
+  @keyframes drift { to { transform: translate(8%, -6%) scale(1.15); } }
+  @keyframes twinkle { from { opacity: .35; } to { opacity: 1; } }
+  .num { position: absolute; top: 12px; left: 14px; z-index: 2; font-size: 12px; letter-spacing: .15em; color: var(--muted); }
+  .ico { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; }
+  .ico i { display: block; width: 46px; height: 46px; border: 2px solid hsl(var(--h), 90%, 75%);
+    box-shadow: 0 0 22px hsla(var(--h), 90%, 65%, .8), inset 0 0 14px hsla(var(--h), 90%, 65%, .5);
+    border-radius: 50%; animation: pulse 2.6s ease-in-out infinite; }
+  .card:nth-child(3n) .ico i { border-radius: 8px; transform: rotate(45deg); animation-name: pulse2; }
+  .card:nth-child(3n+1) .ico i { border-radius: 50% 50% 12% 50%; transform: rotate(45deg); animation-name: pulse2; }
+  @keyframes pulse  { 50% { transform: scale(1.35); opacity: .6; } }
+  @keyframes pulse2 { 50% { transform: rotate(135deg) scale(1.3); opacity: .6; } }
+  .body { padding: 16px 18px 20px; }
+  .body h2 { margin: 0 0 6px; font-size: 18px; }
+  .body p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+  .go { display: inline-block; margin-top: 14px; font-size: 12px; letter-spacing: .14em; color: hsl(var(--h), 85%, 78%); }
+  .go::after { content: " \2192"; transition: margin-left .3s; }
+  .card:hover .go::after { margin-left: 6px; }
+  footer { text-align: center; margin-top: 48px; font-size: 12px; color: rgba(205,198,245,.4); line-height: 1.8; }
+  footer code { color: rgba(205,198,245,.7); }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<main>
+  <header>
+    <h1>Happy Birthday</h1>
+    <p>Pick a card.</p>
+  </header>
+  <section class="grid" id="grid"></section>
+</main>
+
+<script>
+const ITEMS = [
+  ['crystal_bloom.html', 'Crystal Bloom', 'Floating crystals fuse into a heart, blast apart and write your text.', 285],
+  ['constellation.html', 'Constellation', 'Stars light up one by one, join into a heart, collapse and bloom into a star-map.', 215],
+  ['blackhole.html', 'Black Hole to Supernova', 'Dust spirals into a black hole, then it erupts in jets that throw the text out.', 270],
+  ['fireflies.html', 'Fireflies', 'Wandering fireflies slowly gather into the letters and keep blinking.', 55],
+  ['sand.html', 'Sand Dissolve', 'Glowing sand settles into words, then the wind crumbles it away.', 330],
+  ['lightning.html', 'Lightning Strike', 'A storm builds and one huge strike reveals the text, crackling.', 255],
+  ['butterflies.html', 'Butterfly Swarm', 'Glowing butterflies form a giant butterfly, scatter, then land as letters.', 300],
+  ['planet.html', 'Planet Birth', 'Debris clumps into a planet that cracks open and pours out light and text.', 190],
+  ['rose.html', 'Rose Bloom', 'Petals spiral into a bud that opens in slow motion and lifts the text.', 335],
+  ['aurora.html', 'Aurora', 'Flowing aurora ribbons weave across the sky and settle into letters.', 160],
+  ['rain.html', 'Rain to Text', 'Glowing rain splashes down and lights up the letters where it lands.', 205],
+];
+const grid = document.getElementById('grid');
+ITEMS.forEach(([href, title, desc, hue], i) => {
+  const a = document.createElement('a');
+  a.className = 'card'; a.href = href; a.style.setProperty('--h', hue); a.style.animationDelay = (0.1 + i * 0.07) + 's';
+  a.innerHTML = `<div class="thumb"><span class="num">${String(i + 1).padStart(2, '0')}</span><div class="ico"><i></i></div></div>
+    <div class="body"><h2>${title}</h2><p>${desc}</p><span class="go">WATCH</span></div>`;
+  grid.appendChild(a);
+});
+
+// animated galaxy background
+(function () {
+  const c = document.getElementById('sky'), ctx = c.getContext('2d');
+  let W, H, stars = [], neb = null, shooters = [];
+  const rand = (a, b) => a + Math.random() * (b - a);
+  function resize() {
+    const d = Math.min(devicePixelRatio || 1, 2);
+    W = innerWidth; H = innerHeight; c.width = W * d; c.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+    neb = document.createElement('canvas'); neb.width = W; neb.height = H;
+    const n = neb.getContext('2d'); n.globalCompositeOperation = 'lighter';
+    for (const [x, y, r, rgb, a] of [[.2,.25,.55,'110,60,255',.2],[.8,.2,.45,'255,60,170',.14],[.7,.8,.6,'40,120,255',.17],[.15,.85,.4,'150,40,220',.14]]) {
+      const rad = r * Math.max(W, H), g = n.createRadialGradient(x*W, y*H, 0, x*W, y*H, rad);
+      g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`); n.fillStyle = g; n.fillRect(0, 0, W, H);
+    }
+    stars = [];
+    const mx = Math.max(W, H) * 0.8;
+    for (let i = 0; i < 2000; i++) {
+      const r = Math.pow(Math.random(), 1.5) * mx, a = (i % 3) * 2.094 + r / mx * 5.5 + rand(-.35, .35);
+      stars.push({ r, a, s: rand(.4, 1.6), h: rand(200, 320), tw: rand(0, 6.28) });
+    }
+    for (let i = 0; i < 200; i++) stars.push({ f: 1, x: Math.random() * W, y: Math.random() * H, s: rand(.4, 1.4), h: 220, tw: rand(0, 6.28) });
+  }
+  function frame(ms) {
+    const t = ms / 1000;
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = .9; ctx.drawImage(neb, 0, 0); ctx.globalCompositeOperation = 'lighter';
+    const mx = Math.max(W, H) * 0.8;
+    for (const s of stars) {
+      let x, y;
+      if (s.f) { x = s.x; y = s.y; }
+      else { const a = s.a + t * 0.03 * (1.4 - s.r / mx), px = Math.cos(a) * s.r, py = Math.sin(a) * s.r * .5;
+        x = W / 2 + px * .9 + py * .43; y = H / 2 - px * .43 + py * .9; }
+      ctx.globalAlpha = .25 + .55 * (.5 + .5 * Math.sin(t * 1.4 + s.tw));
+      ctx.fillStyle = `hsl(${s.h},80%,78%)`; ctx.fillRect(x, y, s.s, s.s);
+    }
+    if (Math.random() < 0.006) shooters.push({ x: rand(0, W), y: rand(0, H * .4), vx: rand(500, 800), vy: rand(200, 400), life: 1 });
+    shooters = shooters.filter(s => (s.life -= .016) > 0);
+    for (const s of shooters) {
+      s.x += s.vx * .016; s.y += s.vy * .016;
+      const g = ctx.createLinearGradient(s.x, s.y, s.x - s.vx * .12, s.y - s.vy * .12);
+      g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(160,140,255,0)');
+      ctx.globalAlpha = s.life; ctx.strokeStyle = g; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * .12, s.y - s.vy * .12); ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    requestAnimationFrame(frame);
+  }
+  addEventListener('resize', resize); resize(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sand Dissolve</title>
+</head>
+<body>
+<script src="common.js"></script>
+<script>
+// Glowing sand is blown in and settles into the text, then the wind crumbles it away left to right.
+CB.run({
+  duration: 15,
+  init(S) {
+    const { rand, W } = S;
+    S.sand = S.textPoints(3600, 70).map(p => ({
+      tx: p[0], ty: p[1], sx: -rand(50, 400), sy: p[1] + rand(-200, 200),
+      start: 0.3 + (p[0] / W) * 2 + rand(0, 0.6), tdis: 8 + (p[0] / W) * 2.5 + rand(0, 0.4),
+      ph: rand(0, 6.28), size: rand(1.5, 3), color: `hsl(${rand(190, 330)},85%,68%)`,
+      gone: false, x: 0, y: 0, vx: 0, vy: 0,
+    }));
+  },
+  frame(S, dt) {
+    const { ctx, T, W, H, clamp, lerp, ease } = S;
+    // faint solid text, wiped away by the same sweep
+    const sweep = T >= 8 ? ((T - 8) / 2.5) * W : 0;
+    ctx.save(); ctx.beginPath(); ctx.rect(sweep, 0, W, H); ctx.clip();
+    S.drawText(0.3 * ease(clamp((T - 3.8) / 1.5)));
+    ctx.restore();
+
+    ctx.globalCompositeOperation = 'lighter';
+    for (const s of S.sand) {
+      let x, y, a;
+      if (T >= s.tdis) {
+        if (!s.gone) { s.gone = true; s.x = s.tx; s.y = s.ty; s.vx = S.rand(20, 60); s.vy = S.rand(-40, 20); }
+        s.vx += (500 - s.vx) * 1.2 * dt;
+        s.vy += (Math.sin(s.x * 0.01 + T * 2) * 80 - 15) * dt;
+        s.x += s.vx * dt; s.y += s.vy * dt;
+        x = s.x; y = s.y; a = 1 - clamp((T - s.tdis) / 3.5);
+      } else {
+        const p = clamp((T - s.start) / 2.2);
+        if (p <= 0) continue;
+        const e = 1 - Math.pow(1 - p, 3);
+        x = lerp(s.sx, s.tx, e); y = lerp(s.sy, s.ty, e) + Math.sin(T * 4 + s.ph) * 40 * (1 - p);
+        a = Math.min(1, p * 3) * (0.75 + 0.25 * Math.sin(T * 2 + s.ph));
+      }
+      if (a <= 0) continue;
+      ctx.globalAlpha = a * 0.8; ctx.fillStyle = s.color;
+      ctx.fillRect(x, y, s.size, s.size);
+    }
+  }
+});
+</script>
+</body>
+</html>

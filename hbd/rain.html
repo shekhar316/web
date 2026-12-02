@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rain to Text</title>
+</head>
+<body>
+<script src="common.js"></script>
+<script>
+// Glowing rain falls and splashes on an invisible surface shaped like the text, lighting the letters up.
+CB.run({
+  duration: 17,
+  init(S) {
+    const { rand, W, H } = S;
+    S.step = Math.max(3, Math.round(S.text.size / 30));
+    S.grid = S.textGrid(S.step);
+    const { gw, gh, mask } = S.grid;
+    // top surface of every text segment, per column: where drops land
+    S.tops = [];
+    for (let gx = 0; gx < gw; gx++) {
+      const t = [];
+      for (let gy = 0; gy < gh; gy++) if (mask[gy * gw + gx] && (gy === 0 || !mask[(gy - 1) * gw + gx])) t.push(gy * S.step);
+      S.tops.push(t);
+    }
+    S.cols = []; for (let gx = 0; gx < gw; gx++) if (S.tops[gx].length) S.cols.push(gx);
+    S.lit = new Float32Array(gw * gh);   // 0..1 brightness of each text cell
+    S.drops = []; S.splash = [];
+    for (let i = 0; i < 160; i++) S.drops.push({ x: rand(0, W), y: rand(-H, 0), v: rand(500, 900), len: rand(10, 26), hue: rand(190, 300), on: false });
+  },
+  frame(S, dt) {
+    const { ctx, T, W, H, clamp, ease, rand } = S;
+    const { gw, gh, mask } = S.grid, step = S.step;
+    const text = clamp((T - 2) / 4), density = ease(clamp(T / 1.5));
+    ctx.globalCompositeOperation = 'lighter';
+
+    // respawn drops, aimed at text columns more and more as the scene goes on
+    for (const d of S.drops) {
+      if (d.on && d.y < d.stop) { d.y += d.v * dt; }
+      else {
+        if (d.on) {   // landed: splash + light the cells below
+          const gx = Math.min(gw - 1, (d.x / step) | 0);
+          if (d.hit) {
+            for (let k = 0; k < 5; k++) S.splash.push({ x: d.x, y: d.stop, vx: rand(-90, 90), vy: -rand(60, 190), life: rand(0.3, 0.6), age: 0, hue: d.hue });
+            for (let gy = Math.max(0, (d.stop / step) | 0); gy < gh && mask[gy * gw + gx]; gy++) S.lit[gy * gw + gx] = Math.min(1, S.lit[gy * gw + gx] + 0.5);
+            for (const o of [-1, 1]) { const nx = gx + o; if (nx < 0 || nx >= gw) continue; for (let gy = Math.max(0, (d.stop / step) | 0); gy < gh && mask[gy * gw + nx]; gy++) S.lit[gy * gw + nx] = Math.min(1, S.lit[gy * gw + nx] + 0.2); }
+          }
+        }
+        d.on = true; d.y = rand(-H * 0.4, -10); d.v = rand(500, 900); d.hue = rand(190, 300);
+        const aim = Math.random() < text && S.cols.length;
+        if (aim) {
+          const gx = S.cols[(Math.random() * S.cols.length) | 0], tops = S.tops[gx];
+          d.x = gx * step + rand(0, step); d.stop = tops[(Math.random() * tops.length) | 0]; d.hit = true;
+        } else { d.x = rand(0, W); d.stop = H + 40; d.hit = false; d.y -= rand(0, H * 0.5); }
+      }
+      if (d.y > -d.len) {
+        ctx.globalAlpha = 0.6 * density; ctx.strokeStyle = `hsl(${d.hue},90%,72%)`; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(d.x, d.y - d.len); ctx.lineTo(d.x, d.y); ctx.stroke();
+        S.glow(d.x, d.y, 10, 0.5 * density, d.hue, 90, 70);
+      }
+    }
+    // splashes
+    S.splash = S.splash.filter(s => (s.age += dt) < s.life);
+    for (const s of S.splash) {
+      s.vy += 600 * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+      ctx.globalAlpha = 1 - s.age / s.life; ctx.fillStyle = `hsl(${s.hue},90%,75%)`; ctx.fillRect(s.x, s.y, 2, 2);
+    }
+    // lit text cells (fade slowly so the letters accumulate light)
+    const decay = T < 10 ? 0.35 : 0;
+    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+      const i = gy * gw + gx; if (!mask[i]) continue;
+      const v = S.lit[i];
+      if (v <= 0.01) continue;
+      S.lit[i] = Math.max(v - decay * dt, 0);
+      ctx.globalAlpha = Math.min(0.8, v * 0.8);
+      ctx.fillStyle = `hsl(${200 + (gx / gw) * 130},80%,${55 + v * 18}%)`;
+      ctx.fillRect(gx * step, gy * step, step, step);
+    }
+    // after rain stops, the text stays softly lit
+    if (T > 8) S.drawText(0.4 * ease(clamp((T - 8) / 3)));
+  }
+});
+</script>
+</body>
+</html>

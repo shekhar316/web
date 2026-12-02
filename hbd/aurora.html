@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aurora</title>
+</head>
+<body>
+<script src="common.js"></script>
+<script>
+// Flowing aurora ribbons weave across the sky, then slowly settle into the letters of the text.
+CB.run({
+  duration: 19,
+  init(S) {
+    const { rand, H } = S;
+    S.ribbons = Array.from({ length: 5 }, (_, i) => ({
+      y: H * (0.3 + i * 0.1), amp: rand(40, 90), k1: rand(0.004, 0.008), k2: rand(0.011, 0.02), s1: rand(0.3, 0.6) * (i % 2 ? -1 : 1), s2: rand(0.5, 0.9),
+      hue: 150 + i * 38 + rand(-10, 10), ht: rand(110, 190), ph: rand(0, 6.28),
+    }));
+    S.step = Math.max(4, Math.round(S.text.size / 24));
+    S.grid = S.textGrid(S.step);
+    // text columns: for each x-column, the y-range of text cells
+    const { gw, gh, mask } = S.grid;
+    S.cols = [];
+    for (let gx = 0; gx < gw; gx++) {
+      const segs = []; let start = -1;
+      for (let gy = 0; gy <= gh; gy++) {
+        const on = gy < gh && mask[gy * gw + gx];
+        if (on && start < 0) start = gy;
+        if (!on && start >= 0) { segs.push([start * S.step, gy * S.step]); start = -1; }
+      }
+      S.cols.push(segs);
+    }
+  },
+  frame(S, dt) {
+    const { ctx, T, W, H, CX, clamp, lerp, ease } = S;
+    const settle = ease(clamp((T - 7) / 5)), intro = clamp(T / 2.5), fade = 1 - ease(clamp((T - 16) / 1.8));
+    const step = S.step;
+    ctx.globalCompositeOperation = 'lighter';
+
+    // ribbons: vertical gradient curtains along a wavy line, shrinking to flat as they settle
+    const colW = step;
+    for (const r of S.ribbons) {
+      for (let x = 0, gx = 0; x < W + colW; x += colW, gx++) {
+        const wave = Math.sin(x * r.k1 + T * r.s1 + r.ph) * r.amp + Math.sin(x * r.k2 + T * r.s2) * r.amp * 0.4;
+        const sway = lerp(1, 0.05, settle);
+        const segs = S.cols[gx] || [];
+        // pulled towards a text segment when settling
+        const seg = segs.length ? segs[(gx + r.ph * 3 | 0) % segs.length] : null;
+        let top, bot;
+        const baseTop = r.y + wave * sway - r.ht * 0.2, baseBot = baseTop + r.ht * lerp(1, 0.7, settle);
+        if (seg) { top = lerp(baseTop, seg[0], settle); bot = lerp(baseBot, seg[1], settle); }
+        else { top = baseTop; bot = baseBot; }
+        const a = intro * fade * (seg ? 1 : 1 - settle * 0.9);
+        if (a <= 0.01) continue;
+        const shimmer = 0.75 + 0.25 * Math.sin(x * 0.03 + T * 2 + r.ph);
+        const g = ctx.createLinearGradient(0, top - 70 * (1 - settle), 0, bot);
+        g.addColorStop(0, `hsla(${r.hue},90%,60%,0)`);
+        g.addColorStop(0.7, `hsla(${r.hue},90%,60%,${0.18 * shimmer})`);
+        g.addColorStop(1, `hsla(${r.hue + 40},95%,70%,${0.33 * shimmer})`);
+        ctx.globalAlpha = a; ctx.fillStyle = g;
+        ctx.fillRect(x, top - 70 * (1 - settle), colW + 1, bot - top + 70 * (1 - settle));
+      }
+    }
+    // sparkles along the text once settled
+    if (T > 10) {
+      for (let i = 0; i < 3; i++) {
+        const gx = (Math.random() * S.grid.gw) | 0, segs = S.cols[gx];
+        if (!segs.length) continue;
+        const s = segs[(Math.random() * segs.length) | 0];
+        S.glow(gx * step, lerp(s[0], s[1], Math.random()), 18, 0.7 * fade, 170 + Math.random() * 150, 90, 78);
+      }
+    }
+    S.drawText(0.4 * ease(clamp((T - 11) / 2.5)) * fade, ['#59c9b0', '#8aa4e0', '#c87fd4']);
+  }
+});
+</script>
+</body>
+</html>

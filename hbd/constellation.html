@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Constellation</title>
+</head>
+<body>
+<script src="common.js"></script>
+<script>
+// Stars appear one by one and connect into a heart, collapse to a point, then a star-map of the text blooms out.
+CB.run({
+  duration: 18,
+  init(S) {
+    const { rand } = S, k = S.R * 0.125, N = 44;
+    S.fired = false; S.flash = 0;
+    S.stars = [];
+    for (let i = 0; i < N; i++) {
+      const t = (i / N) * Math.PI * 2;
+      const x = 16 * Math.pow(Math.sin(t), 3);
+      const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+      S.stars.push({ x: S.CX + x * k, y: S.CY + (y - 2.5) * k, at: 0.6 + i * 0.11, size: rand(2, 3.4), ph: rand(0, 6.28), hue: rand(190, 300) });
+    }
+    S.dust = [];
+    for (let i = 0; i < 40; i++) {
+      const [hx, hy] = S.heartPoint();
+      S.dust.push({ x: S.CX + hx * S.R * 1.9, y: S.CY + (hy - 0.15) * S.R * 1.9, at: rand(1, 6), ph: rand(0, 6.28), hue: rand(200, 320) });
+    }
+    // text star-map
+    const pts = S.textPoints(480, 40);
+    S.ts = pts.map(p => ({ tx: p[0], ty: p[1], d: rand(0, 0.3), curve: rand(-90, 90), ph: rand(0, 6.28), hue: rand(190, 320), size: rand(1.6, 3) }));
+    S.links = [];
+    for (let i = 0; i < pts.length; i++) {
+      const ds = [];
+      for (let j = 0; j < pts.length; j++) if (j !== i) ds.push([Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]), j]);
+      ds.sort((a, b) => a[0] - b[0]);
+      S.links.push([i, ds[0][1]], [i, ds[1][1]]);
+    }
+  },
+  frame(S, dt) {
+    const { ctx, T, CX, CY, R, W, clamp, lerp, ease } = S;
+    const col = ease(clamp((T - 8) / 1.2));
+    const st = S.stars, N = st.length;
+    const pos = s => [lerp(s.x, CX, col), lerp(s.y, CY, col)];
+    ctx.globalCompositeOperation = 'lighter';
+
+    if (T < 9.4) {
+      // connecting lines
+      ctx.lineWidth = 1;
+      for (let i = 0; i < N; i++) {
+        const a = st[i], b = st[(i + 1) % N];
+        const lp = clamp((T - (i === N - 1 ? a.at : b.at)) / 0.25);
+        if (lp <= 0) continue;
+        const [ax, ay] = pos(a), [bx, by] = pos(b);
+        ctx.strokeStyle = 'rgba(170,180,255,1)'; ctx.globalAlpha = 0.55 * (1 - col);
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(lerp(ax, bx, lp), lerp(ay, by, lp)); ctx.stroke();
+        const m = st[(i + 3) % N], tm = Math.max(a.at, m.at) + 0.3;
+        if (T > tm) {
+          const [mx, my] = pos(m);
+          ctx.globalAlpha = 0.14 * (1 - col) * clamp((T - tm) / 0.5);
+          ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(mx, my); ctx.stroke();
+        }
+      }
+      // faint inner dust
+      for (const d of S.dust) {
+        if (T < d.at) continue;
+        const tw = 0.5 + 0.5 * Math.sin(T * 2 + d.ph);
+        S.glow(lerp(d.x, CX, col), lerp(d.y, CY, col), 10, ease(clamp((T - d.at) / 1)) * tw * 0.7, d.hue, 80, 75);
+      }
+      // stars
+      for (const s of st) {
+        if (T < s.at) continue;
+        const a = ease(clamp((T - s.at) / 0.5)), tw = 0.65 + 0.35 * Math.sin(T * 3 + s.ph);
+        const [x, y] = pos(s), sz = s.size * (1 + col * 0.8);
+        S.glow(x, y, sz * 9, a * tw * 0.8, s.hue, 90, 70);
+        ctx.fillStyle = '#fff'; ctx.globalAlpha = a;
+        ctx.fillRect(x - sz * 0.3, y - sz * 0.3, sz * 0.6, sz * 0.6);
+        ctx.globalAlpha = a * tw * 0.6;
+        ctx.fillRect(x - sz * 2.2, y - 0.4, sz * 4.4, 0.8);
+        ctx.fillRect(x - 0.4, y - sz * 2.2, 0.8, sz * 4.4);
+      }
+      if (col > 0) S.glow(CX, CY, R * (0.3 + col * 1.4), col * 0.9, 280, 80, 70);
+    }
+
+    if (!S.fired && T >= 9.2) { S.fired = true; S.flash = 1; }
+    S.flash *= Math.exp(-2.2 * dt);
+
+    if (S.fired) {
+      // text star-map
+      const sinceBlast = T - 9.2;
+      for (const s of S.ts) {
+        const tp = ease(clamp((sinceBlast - s.d) / 1.7));
+        const nx = s.tx - CX, ny = s.ty - CY, nl = Math.hypot(nx, ny) || 1;
+        const bend = Math.sin(tp * Math.PI) * s.curve;
+        s.x = CX + nx * tp + (-ny / nl) * bend; s.y = CY + ny * tp + (nx / nl) * bend;
+        s.tp = tp;
+      }
+      ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgba(160,170,255,1)';
+      for (const [i, j] of S.links) {
+        const a = S.ts[i], b = S.ts[j], la = clamp((Math.min(a.tp, b.tp) - 0.7) / 0.3);
+        if (la <= 0) continue;
+        ctx.globalAlpha = 0.28 * la;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+      for (const s of S.ts) {
+        const tw = 0.6 + 0.4 * Math.sin(T * 3 + s.ph);
+        S.glow(s.x, s.y, s.size * 7, tw * 0.8, s.hue, 90, 72);
+        ctx.fillStyle = '#fff'; ctx.globalAlpha = 0.9;
+        ctx.fillRect(s.x - s.size * 0.25, s.y - s.size * 0.25, s.size * 0.5, s.size * 0.5);
+      }
+      // flash + shock ring
+      if (S.flash > 0.01) S.glow(CX, CY, W * 1.4, S.flash, 270, 80, 80);
+      const rr = sinceBlast * W * 0.55, ra = Math.max(0, 1 - sinceBlast / 1.6) * 0.6;
+      if (ra > 0) { ctx.globalAlpha = ra; ctx.strokeStyle = 'rgba(190,170,255,1)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(CX, CY, rr, 0, 6.2832); ctx.stroke(); }
+      S.drawText(0.45 * ease(clamp((T - 11.5) / 2)));
+    }
+  }
+});
+</script>
+</body>
+</html>

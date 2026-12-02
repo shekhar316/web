@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planet Birth</title>
+</head>
+<body>
+<script src="common.js"></script>
+<script>
+// Orbiting debris clumps into a glowing planet. It cracks open, light pours out, and the text appears.
+CB.run({
+  duration: 19,
+  init(S) {
+    const { rand, W, H, R } = S, far = Math.max(W, H) * 0.6;
+    S.rocks = [];
+    for (let i = 0; i < 700; i++) {
+      const r0 = R * 1.1 + Math.random() * (far - R), d = rand(0, 3.5);
+      S.rocks.push({ r0, a: rand(0, 6.2832), tilt: rand(0.25, 1), d, arr: Math.max(d + 2, rand(5, 7.5)), size: rand(1.5, 3.5), hue: rand(20, 45) + (Math.random() < 0.4 ? rand(180, 280) : 0), q: 0 });
+    }
+    // surface bands
+    S.bands = Array.from({ length: 9 }, () => ({ y: rand(-0.85, 0.85), h: rand(0.05, 0.16), hue: rand(190, 320), a: rand(0.1, 0.28) }));
+    S.cracks = Array.from({ length: 7 }, (_, i) => ({ ang: i / 7 * 6.2832 + rand(-0.3, 0.3), len: rand(0.7, 1.1), seg: Array.from({ length: 6 }, () => rand(-0.2, 0.2)) }));
+    S.pts = S.textPoints(800, 42).map(p => ({ tx: p[0], ty: p[1], d: rand(0, 0.4), hue: rand(190, 320), ph: rand(0, 6.28) }));
+    S.fired = false; S.flash = 0;
+  },
+  frame(S, dt) {
+    const { ctx, T, CX, CY, R, W, clamp, lerp, ease } = S;
+    const grow = ease(clamp((T - 3.5) / 4)), crack = clamp((T - 7.2) / 1.8), burst = T >= 9.2;
+    const pr = R * 0.9 * grow * (1 + 0.04 * Math.sin(T * 9) * clamp((T - 7.2) / 2) * (burst ? 0 : 1));
+    ctx.globalCompositeOperation = 'lighter';
+
+    // orbiting debris
+    if (T < 9.2) for (const r of S.rocks) {
+      if (T < r.d) continue;
+      r.q = clamp((T - r.d) / (r.arr - r.d));
+      const rad = lerp(r.r0, Math.max(pr, 4), ease(r.q) * 0.97);
+      r.a += (1.8 * R / Math.max(rad, R * 0.3)) * 0.9 * dt;
+      const x = CX + Math.cos(r.a) * rad, y = CY + Math.sin(r.a) * rad * r.tilt * 0.55;
+      const a = clamp((T - r.d) / 0.6) * (1 - clamp((r.q - 0.92) / 0.08));
+      S.glow(x, y, r.size * 5, a * 0.8, r.hue, 85, 65);
+    }
+
+    if (!burst) {
+      if (pr > 1) {
+        S.glow(CX, CY, pr * 3.4, 0.4 * grow + crack * 0.4, 275, 85, 60);
+        // planet body (clipped bands + shading)
+        ctx.save(); ctx.globalCompositeOperation = 'source-over';
+        ctx.beginPath(); ctx.arc(CX, CY, pr, 0, 6.2832); ctx.clip();
+        const g = ctx.createRadialGradient(CX - pr * 0.4, CY - pr * 0.4, pr * 0.1, CX, CY, pr);
+        g.addColorStop(0, '#6a58b8'); g.addColorStop(0.55, '#2f2468'); g.addColorStop(1, '#0a0620');
+        ctx.fillStyle = g; ctx.fillRect(CX - pr, CY - pr, pr * 2, pr * 2);
+        for (const b of S.bands) { ctx.fillStyle = `hsla(${b.hue},70%,60%,${b.a})`; ctx.fillRect(CX - pr, CY + b.y * pr, pr * 2, b.h * pr); }
+        const sh = ctx.createRadialGradient(CX - pr * 0.5, CY - pr * 0.5, pr * 0.2, CX, CY, pr * 1.05);
+        sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,0.65)');
+        ctx.fillStyle = sh; ctx.fillRect(CX - pr, CY - pr, pr * 2, pr * 2);
+        ctx.restore(); ctx.globalCompositeOperation = 'lighter';
+        // glowing cracks
+        if (crack > 0) {
+          ctx.lineCap = 'round';
+          for (const c of S.cracks) {
+            let x = CX, y = CY; const n = Math.ceil(c.seg.length * crack);
+            ctx.beginPath(); ctx.moveTo(x, y);
+            for (let i = 0; i < n; i++) {
+              const a = c.ang + c.seg[i], s = (pr * c.len) / c.seg.length;
+              x += Math.cos(a) * s; y += Math.sin(a) * s; ctx.lineTo(x, y);
+            }
+            for (const [lw, al, col] of [[7, 0.2, 'rgb(255,150,220)'], [2, 0.95, '#fff']]) {
+              ctx.lineWidth = lw; ctx.globalAlpha = al * crack; ctx.strokeStyle = col; ctx.stroke();
+            }
+          }
+          S.glow(CX, CY, pr * 2, crack * 0.8, 320, 90, 70);
+        }
+      }
+    } else {
+      if (!S.fired) { S.fired = true; S.flash = 1; }
+      const since = T - 9.2;
+      S.flash *= Math.exp(-2.4 * dt);
+      // light rays
+      const ray = Math.max(0, 1 - since / 1.8);
+      if (ray > 0) for (let i = 0; i < 18; i++) {
+        const a = i / 18 * 6.2832 + 0.2, L = W * 0.7 * ease(clamp(since / 0.6));
+        ctx.globalAlpha = ray * 0.35; ctx.strokeStyle = i % 2 ? '#c8a8ff' : '#8fe9ff'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(CX + Math.cos(a) * pr * 0.3, CY + Math.sin(a) * pr * 0.3); ctx.lineTo(CX + Math.cos(a) * L, CY + Math.sin(a) * L); ctx.stroke();
+      }
+      // text motes pour out of the core
+      for (const p of S.pts) {
+        const s = ease(clamp((since - 0.15 - p.d) / 1.8));
+        if (s <= 0) continue;
+        const x = lerp(CX, p.tx, s), y = lerp(CY, p.ty, s) + Math.sin(since * 3 + p.ph) * 14 * (1 - s);
+        S.glow(x, y, 9, 0.35 + 0.35 * Math.sin(T * 3 + p.ph) * s + (1 - s) * 0.4, p.hue, 90, 70);
+      }
+      if (S.flash > 0.01) S.glow(CX, CY, W * 1.4, S.flash, 275, 80, 80);
+      const rr = since * W * 0.5, ra = Math.max(0, 1 - since / 1.6) * 0.6;
+      if (ra > 0) { ctx.globalAlpha = ra; ctx.strokeStyle = 'rgba(190,170,255,1)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(CX, CY, rr, 0, 6.2832); ctx.stroke(); }
+      S.drawText(0.45 * ease(clamp((T - 11.2) / 2)));
+    }
+  }
+});
+</script>
+</body>
+</html>

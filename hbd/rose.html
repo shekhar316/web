@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rose Bloom</title>
+</head>
+<body>
+<script src="common.js"></script>
+<script>
+// Petals spiral in and form a rosebud. It opens in slow motion, and the text rises from the centre.
+CB.run({
+  duration: 19,
+  init(S) {
+    const { rand, W, H, CX, CY, R } = S, GA = 2.39996, N = 340;
+    S.petals = [];
+    for (let i = 0; i < N; i++) {
+      const f = i / N, a = i * GA;
+      const bud = R * (0.12 + 0.55 * Math.sqrt(f));         // closed bud radius
+      const open = R * (0.18 + 1.35 * Math.sqrt(f));        // open rose radius
+      const ang = rand(0, 6.2832), d = Math.max(W, H) * 0.62;
+      S.petals.push({
+        sx: CX + Math.cos(ang) * d, sy: CY + Math.sin(ang) * d, a, f, bud, open,
+        delay: rand(0, 3), size: R * (0.14 + 0.1 * f) * rand(0.8, 1.2), hue: 320 + (1 - f) * 25 + rand(-12, 12), light: 52 + f * 14,
+      });
+    }
+    S.petals.sort((p, q) => q.f - p.f);   // outer first so the inner draws on top
+    S.pts = S.textPoints(620, 44).map(p => ({ tx: p[0], ty: p[1], d: rand(0, 0.5), hue: rand(300, 345), ph: rand(0, 6.28) }));
+  },
+  frame(S, dt) {
+    const { ctx, T, CX, CY, R, W, clamp, lerp, ease } = S;
+    const form = ease(clamp((T - 2) / 4)), bloom = ease(clamp((T - 7.5) / 3.5));
+    const spin = T * 0.25 * (1 - bloom * 0.7);
+    ctx.globalCompositeOperation = 'lighter';
+    const calm = ease(clamp((T - 10.2) / 2));   // 0 -> 1 once the text starts to appear
+    S.glow(CX, CY, R * (2.5 + bloom * 2), (0.18 + bloom * 0.1) * (1 - calm * 0.8), 320, 85, 55);
+
+    for (const p of S.petals) {
+      const q = ease(clamp((T - p.delay) / 3.8));
+      if (q <= 0) continue;
+      const rad = lerp(p.bud, p.open, bloom), a = p.a + spin;
+      // spiral inward from the edge, as a petal on a rose spiral
+      const tx = CX + Math.cos(a) * rad, ty = CY + Math.sin(a) * rad * lerp(0.85, 0.6, bloom);
+      const x = lerp(p.sx, tx, q), y = lerp(p.sy, ty, q);
+      const rot = a + Math.PI / 2 + (1 - q) * 3 + Math.sin(T * 0.8 + p.a) * 0.15;
+      const len = p.size * (1 + bloom * 0.8), wid = len * (0.75 - bloom * 0.2);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+      ctx.globalAlpha = q * 0.4 * (1 - bloom * 0.25);
+      ctx.fillStyle = `hsl(${p.hue},82%,${p.light}%)`;
+      ctx.beginPath(); ctx.moveTo(0, len);
+      ctx.bezierCurveTo(wid, len * 0.5, wid * 0.9, -len * 0.8, 0, -len);
+      ctx.bezierCurveTo(-wid * 0.9, -len * 0.8, -wid, len * 0.5, 0, len);
+      ctx.fill();
+      ctx.globalAlpha = q * 0.35; ctx.strokeStyle = `hsl(${p.hue},90%,80%)`; ctx.lineWidth = 0.8; ctx.stroke();
+      ctx.restore();
+    }
+
+    // darken the flower behind the text so the letters stay readable
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 0.72 * calm; ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, S.W, S.H);
+
+    // text rises from the centre, drifting up like pollen
+    const since = T - 10.2;
+    if (since > 0) {
+      ctx.globalCompositeOperation = 'lighter';
+      for (const p of S.pts) {
+        const s = ease(clamp((since - p.d) / 2));
+        if (s <= 0) continue;
+        const x = lerp(CX, p.tx, s), y = lerp(CY, p.ty, s) + Math.sin(T * 2 + p.ph) * 3 * s;
+        S.glow(x, y, 9, (0.1 + 0.2 * (0.5 + 0.5 * Math.sin(T * 2.5 + p.ph))) * (1 - ease(clamp((T - 12.3) / 2.5))), p.hue, 85, 72);
+      }
+    }
+    S.drawText(0.85 * ease(clamp((T - 11.8) / 2)), ['#7fc6e4', '#d0aef0', '#f08fc0']);
+  }
+});
+</script>
+</body>
+</html>

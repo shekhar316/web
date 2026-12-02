@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Butterfly Swarm</title>
+</head>
+<body>
+<script src="common.js"></script>
+<script>
+// Glowing butterflies flutter in, form a big butterfly, then scatter and land as the letters of the text.
+CB.run({
+  duration: 19,
+  init(S) {
+    const { rand, W, H, CX, CY, R } = S;
+    const tp = S.textPoints(190, 26);
+    // target points on a big butterfly (polar wing curve, mirrored)
+    const bf = () => {
+      const side = Math.random() < 0.5 ? -1 : 1, th = rand(0.1, Math.PI * 0.95);
+      let r = Math.exp(Math.sin(th)) - 2 * Math.cos(4 * th) + Math.pow(Math.sin((2 * th - Math.PI) / 24), 5);
+      r *= Math.random() < 0.5 ? 1 : rand(0.3, 1);
+      return [CX + side * Math.sin(th) * r * R * 0.5, CY - Math.cos(th) * r * R * 0.5 - R * 0.1];
+    };
+    S.bf = tp.map((p, i) => {
+      const a = rand(0, 6.2832), d = Math.max(W, H) * 0.65;
+      const [bx, by] = bf();
+      return {
+        x: CX + Math.cos(a) * d, y: CY + Math.sin(a) * d, vx: 0, vy: 0, bx, by, tx: p[0], ty: p[1],
+        ph: rand(0, 6.28), flap: rand(14, 20), size: rand(7, 11), delay: rand(0, 2.5),
+        hue: Math.random() < 0.5 ? rand(185, 215) : Math.random() < 0.6 ? rand(270, 300) : rand(315, 340), land: rand(0, 0.8),
+      };
+    });
+  },
+  frame(S, dt) {
+    const { ctx, T, W, H, CX, CY, R, clamp, lerp, ease, rand } = S;
+    const phase = T < 8.2 ? 0 : 1;   // 0 = fly into butterfly shape, 1 = scatter then spell text
+    ctx.globalCompositeOperation = 'lighter';
+    for (const b of S.bf) {
+      if (T < b.delay) continue;
+      let gx, gy, k, damp, settled = 0;
+      if (phase === 0) {
+        const form = ease(clamp((T - 2.5) / 4.5));
+        gx = b.bx + Math.sin(T * 1.4 + b.ph) * 20 * (1 - form) + Math.sin(T * 5 + b.ph) * 2;
+        gy = b.by + Math.cos(T * 1.1 + b.ph) * 20 * (1 - form) + Math.cos(T * 4 + b.ph) * 2;
+        gx = lerp(CX + Math.cos(b.ph) * W * 0.35, gx, form); gy = lerp(CY + Math.sin(b.ph * 1.7) * H * 0.3, gy, form);
+        k = lerp(0.8, 6, form); damp = 2;
+      } else {
+        const since = T - 8.2;
+        if (since < 1.2) {   // burst outward
+          const dx = b.x - CX, dy = b.y - CY, d = Math.hypot(dx, dy) || 1;
+          b.vx += dx / d * 500 * dt; b.vy += dy / d * 500 * dt - 80 * dt;
+          gx = b.x; gy = b.y; k = 0; damp = 1.5;
+        } else {
+          const p = clamp((since - 1.2 - b.land) / 2.2);
+          gx = b.tx; gy = b.ty; k = lerp(1.5, 14, ease(p)); damp = lerp(1.8, 6, ease(p)); settled = ease(p);
+        }
+      }
+      b.vx += (gx - b.x) * k * dt; b.vy += (gy - b.y) * k * dt;
+      const e = Math.exp(-damp * dt); b.vx *= e; b.vy *= e;
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      const speed = Math.hypot(b.vx, b.vy);
+      const flap = Math.abs(Math.sin(T * b.flap * (1 - settled * 0.8) + b.ph)) * (1 - settled * 0.45);
+      const sz = b.size * (1 - settled * 0.4), ang = speed > 8 ? Math.atan2(b.vy, b.vx) + Math.PI / 2 : 0;
+      const fade = clamp((T - b.delay) / 0.8);
+      S.glow(b.x, b.y, sz * 4, fade * 0.35, b.hue, 90, 65);
+      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(ang);
+      ctx.fillStyle = `hsl(${b.hue},90%,66%)`; ctx.globalAlpha = fade * 0.85;
+      for (const s of [-1, 1]) {
+        const w = sz * (0.25 + 0.75 * flap);
+        ctx.beginPath(); ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(s * w * 1.6, -sz * 1.1, s * w * 0.6, -sz * 0.1);
+        ctx.quadraticCurveTo(s * w * 1.3, sz * 0.9, 0, sz * 0.2);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore(); ctx.globalCompositeOperation = 'lighter';
+    }
+    S.drawText(0.4 * ease(clamp((T - 12.5) / 2.5)));
+  }
+});
+</script>
+</body>
+</html>
